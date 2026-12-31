@@ -78,6 +78,16 @@ if (r.status === null) {
   console.log(`[VIGIA] ${COMANDO_TESTE} passou de 9 min e foi interrompido; parada liberada.`);
   process.exit(0);
 }
+// Teste que não tem como rodar aqui não é teste vermelho: segurar o turno só gasta IA e trava a tarefa.
+// Sem pytest instalado, ou pasta de trabalho sem o .env que a pasta principal tem (código 4: o conftest não carrega).
+const temEnv = (base) => !!base && [".env", "backend/.env"].some((f) => fs.existsSync(path.join(base, f)));
+const semPytest = /No module named pytest\b/.test(`${r.stdout}${r.stderr}`);
+if (semPytest || (r.status === 4 && !temEnv(RAIZ) && temEnv(raizCheckoutPrincipal()))) {
+  zerar();
+  registrar(semPytest ? "liberou_sem_teste" : "liberou_sem_ambiente", { codigo: r.status });
+  process.exit(0);
+}
+
 // 0 = verde; 5 = nenhum teste a rodar; 9009/127 = comando não encontrado.
 if ([0, 5, 127, 9009].includes(r.status)) {
   zerar();
