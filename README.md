@@ -60,7 +60,7 @@ projetos que você conhece e que estão no git. As travas que existem:
   `rm -r`, `DROP`… e, nas tarefas da fila, qualquer `git push` e merge de PR.
 - **Commit só local:** a tarefa trabalha numa branch e para esperando você. **Nada é enviado sozinho**:
   push, PR e merge são seus. O exemplo de configuração já vem com `"permitirEnvio": false`.
-- **Começa pausada:** o `preparar` cria o arquivo `PAUSAR`.
+- **Começa pausada, sempre:** o `preparar` cria o arquivo `PAUSAR`, e toda vez que a fila de tarefas é ligada (computador reiniciado, programa travado e reaberto) ela volta pausada. Quem ativa é você, pelo botão **Ativar a fila**.
 - **O painel só lê:** nunca faz checkout, merge, push, commit nem apaga nada. A única coisa que ele grava é
   o `git fetch` a cada 5 minutos (dá para desligar por projeto).
 

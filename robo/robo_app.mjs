@@ -592,6 +592,8 @@ servidor.on("error", (e) => {
 });
 servidor.listen(PORTA, "127.0.0.1", () => {
   console.log(`Fila de tarefas: http://127.0.0.1:${PORTA}/  (Ctrl+C para desligar; a tarefa em andamento continua)`);
+  // Programa que executa comando sozinho não volta trabalhando depois de travar ou reiniciar: quem religa é uma pessoa.
+  if (!CONFIG.somenteTela && roboAtivo()) definirAtivo(false);
   checar("início do app");
 });
 

@@ -4,5 +4,5 @@ Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh = CreateObject("WScript.Shell")
 pasta = fso.GetParentFolderName(WScript.ScriptFullName)
 sh.CurrentDirectory = pasta
-sh.Run "node """ & pasta & "\painel\painel-servidor.mjs""", 0, False
-sh.Run "node """ & pasta & "\robo\robo_app.mjs""", 0, False
+' O iniciador liga os dois e religa o que parar de responder (iniciar.mjs).
+sh.Run "node """ & pasta & "\iniciar.mjs""", 0, False
