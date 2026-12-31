@@ -165,7 +165,7 @@ export function escolherFila(t, ultimoDiario = null, { modelos = lerModelos() } 
 export function registrarGasto(r, { arquivo = arquivoGasto(), agora = new Date() } = {}) {
   try {
     const linha = {
-      quando: agora.toISOString(), origem: String(r.origem || "outro").slice(0, 30), tarefa: String(r.tarefa || "").slice(0, 60),
+      quando: agora.toISOString(), origem: String(r.origem || "outro").slice(0, 30), tarefa: String(r.tarefa || "").slice(0, 60), projeto: String(r.projeto || "").slice(0, 40) || null,
       nivel: r.nivel || null, modelo: r.modelo || null, esforco: r.esforco || null,
       custoUSD: Math.round((Number(r.custoUSD) || 0) * 10000) / 10000, tokens: Number(r.tokens) || 0, ok: r.ok !== false,
     };

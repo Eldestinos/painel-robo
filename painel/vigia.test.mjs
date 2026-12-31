@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { casoTrabalhando, casoResolvidos, casoGerente, casoPastas, casoFilaArquivos, casoTravadas, casoVersao, cartaoVigiaHtml, casoCI, casoAtivoSemLinha, casoResolvidosSeguro, entregasDoPlano, notaCorrecao, soNovos, pastaVigia } from './vigia.mjs'
+import { casoTrabalhando, casoResolvidos, casoGerente, casoPastas, casoCopiaParada, casoReligado, casoProducao, casoBackup, casoTeste, casoFilaArquivos, casoTravadas, casoVersao, cartaoVigiaHtml, casoCI, casoAtivoSemLinha, casoResolvidosSeguro, entregasDoPlano, notaCorrecao, soNovos, pastaVigia } from './vigia.mjs'
 
 test('1: trabalhando parado ou já na main', () => {
   const r = casoTrabalhando('proj', [{ pasta: 'a', pronto: true, motivoPronto: 'PR 3 já juntado' }, { pasta: 'b', paradoQ: true, ultimaAtiv: '10:00' }, { pasta: 'c' }])
@@ -21,6 +21,35 @@ test('3: gerente parado ou com erro', () => {
 test('4: pasta de trabalho já na main', () => {
   const r = casoPastas('proj', [{ nome: 'x', limpa: true, ancestral: true, naPonta: false }, { nome: 'y', limpa: false, ancestral: true, naPonta: false }, { nome: 'z', limpa: true, ancestral: true, naPonta: true }])
   assert.equal(r.length, 1); assert.match(r[0].texto, /\.trabalho\/x/); assert.equal(r[0].seguro, false)
+  const muitas = casoPastas('proj', ['a', 'b', 'c', 'd', 'e'].map((nome) => ({ nome, limpa: true, ancestral: true, naPonta: false })))
+  assert.equal(muitas.length, 1, 'cinco pastas juntadas viram um alerta só'); assert.match(muitas[0].texto, /5 pastas .*a, b, c e mais 2/)
+})
+test('10: plano ou controle lido de fora da pasta do projeto', () => {
+  const r = casoCopiaParada({ apelido: 'p', pasta: 'C:/Projetos/x', plano: 'C:/Projetos/x-copia/docs/PLANO.md', controle: 'C:/Projetos/x/docs/CONTROLE.md' })
+  assert.deepEqual(r.map((a) => a.tipo), ['copia-parada']); assert.match(r[0].texto, /O plano .*x-copia/)
+  assert.equal(casoCopiaParada({ apelido: 'p', pasta: 'C:/Projetos/x', plano: 'docs/PLANO.md' }).length, 0, 'caminho relativo é dentro do projeto')
+})
+test('12: entregas na main que não estão na produção', () => {
+  assert.match(casoProducao('p', 3)[0].texto, /3 entregas .* produção/); assert.equal(casoProducao('p', 0).length, 0)
+})
+test('13: cópia de segurança atrasada', () => {
+  const agora = Date.parse('2026-12-31T12:00:00')
+  assert.equal(casoBackup('p', agora - 20 * 3_600_000, agora).length, 0)
+  assert.match(casoBackup('p', agora - 3 * 86_400_000, agora)[0].texto, /3 dias/)
+  assert.match(casoBackup('p', 0, agora)[0].texto, /nenhuma cópia/)
+})
+test('14: teste semanal que falhou, que nunca rodou ou que está velho', () => {
+  const agora = Date.parse('2026-12-31T12:00:00')
+  assert.equal(casoTeste('p', [{ projeto: 'p', quando: '2026-12-30T10:00:00', ok: true }], agora).length, 0)
+  assert.match(casoTeste('p', [{ projeto: 'p', quando: '2026-12-30T10:00:00', ok: false, fim: 'erro x' }], agora)[0].texto, /falhou/)
+  assert.match(casoTeste('p', [{ projeto: 'p', quando: '2026-12-10T10:00:00', ok: true }], agora)[0].texto, /não roda desde/)
+  assert.match(casoTeste('p', [], agora)[0].texto, /nunca rodou/)
+})
+test('11: programa religado pelo iniciador nas últimas 24 horas', () => {
+  const agora = Date.parse('2026-12-31T12:00:00')
+  const r = casoReligado([{ quando: '2026-12-29T10:00:00', nome: 'painel' }, { quando: '2026-12-31T09:00:00', nome: 'robô' }], agora)
+  assert.equal(r.length, 1); assert.match(r[0].texto, /uma vez .*robô/)
+  assert.equal(casoReligado([], agora).length, 0)
 })
 test('5: tarefa pendente com arquivo inexistente no Escopo', () => {
   const t = [{ id: 'T1', status: ' ', projeto: 'proj', escopo: ['a/ok.mjs', 'a/falta.mjs'] }, { id: 'T2', status: 'x', escopo: ['a/falta.mjs'] }]

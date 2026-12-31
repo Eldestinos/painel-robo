@@ -4,6 +4,7 @@
 // Saúde: de minuto em minuto pergunta a cada um se responde; quem ficar 3 vezes seguidas sem responder é
 // desligado e ligado de novo (a fila volta pausada: ver robo_app.mjs). Sem isso, um travamento passava o dia calado.
 import { spawn } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -36,6 +37,8 @@ setInterval(async () => {
     p.falhas = vivo ? 0 : p.falhas + 1;
     if (p.falhas < FALHAS || parando) continue;
     console.log(`[${p.nome}] ${FALHAS} vezes sem responder em ${p.url}: desligando e ligando de novo (${new Date().toLocaleString("pt-BR")})`);
+    // O vigia do painel lê este registro e avisa na tela (painel/vigia.mjs, caso 11).
+    try { fs.mkdirSync(path.join(raiz, "local"), { recursive: true }); fs.appendFileSync(path.join(raiz, "local", "saude.jsonl"), JSON.stringify({ quando: new Date().toISOString(), nome: p.nome }) + "\n"); } catch { /* sem registro, religa do mesmo jeito */ }
     p.f.kill("SIGKILL"); ligar(p);
   }
 }, INTERVALO);

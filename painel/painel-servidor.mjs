@@ -47,7 +47,7 @@ import { VERSAO } from './versao.mjs'
 import { manifesto, SERVICE_WORKER, arquivoIcone, avisosDesde } from './app.mjs'
 import { vigiarEmFilho } from './vigia.mjs'
 import { lerAndamento, andamentoHtml, lerGrupos, gruposDosProjetos, andamentoDoProjeto } from './andamento.mjs'
-import { paginaNovoGeral, paginaNovoProjeto, paginaNovoRobo, paginaNovoAtividade, paginaNovoGraficos } from './novo.mjs'
+import { paginaNovoGeral, paginaNovoProjeto, paginaNovoRobo, paginaNovoAtividade, paginaNovoGraficos, paginaNovoDecisoes } from './novo.mjs'
 import { postDoPainel } from './origem_post.mjs'
 import { enderecosExtras, hostPermitido } from './rede_privada.mjs'
 import { ehRemoto, carregarSenha, criarAcesso, cabecalhoCookie, cabecalhoCookieLimpo, paginaEntrar, voltaSegura, caminhoLivre } from './acesso_remoto.mjs'
@@ -348,6 +348,10 @@ async function atender(req, res) {
     if (rota === '/novo' || rota === '/novo/') {
       const nonce = randomBytes(16).toString('base64')
       return pagina(res, await paginaNovoGeral({ nonce }), cspNovo(nonce, "; connect-src 'self'"))
+    }
+    if (rota === '/novo/decisoes') {
+      const nonce = randomBytes(16).toString('base64')
+      return pagina(res, paginaNovoDecisoes({ lista, nonce }), cspNovo(nonce, "; connect-src 'self'"))
     }
     if (rota === '/novo/atividade' || rota === '/novo/atividade/') {
       const nonce = randomBytes(16).toString('base64')

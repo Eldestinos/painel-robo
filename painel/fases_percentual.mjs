@@ -54,6 +54,25 @@ export function lerEstadoFases(texto) {
 }
 
 /* Resultado da fase: { pct (número ou null), fonte, feitos, total, faltam }. */
+import { readFileSync, appendFileSync, mkdirSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+/* Histórico do percentual: uma linha por projeto por dia, para o cartão dizer se o projeto andou ou parou. */
+const arqHistorico = () => join(process.env.PAINEL_VIGIA || join(dirname(fileURLToPath(import.meta.url)), '..', 'local', 'painel'), 'percentual.jsonl')
+const jaGravou = new Set()
+const lerHistorico = (arq) => { try { return readFileSync(arq, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l) } catch { return null } }).filter(Boolean) } catch { return [] } }
+/** Guarda o percentual de hoje (uma vez por dia) e devolve o de 7 dias atrás ou o mais antigo disponível: { pct, dias } ou null. */
+export function historicoPercentual(apelido, pct, { arq = arqHistorico(), agora = new Date() } = {}) {
+  const dia = agora.toISOString().slice(0, 10), linhas = lerHistorico(arq).filter((l) => l.projeto === apelido)
+  if (pct != null && !jaGravou.has(`${arq}|${apelido}|${dia}`) && !linhas.some((l) => l.dia === dia)) {
+    try { mkdirSync(dirname(arq), { recursive: true }); appendFileSync(arq, JSON.stringify({ dia, projeto: apelido, pct }) + '\n') } catch { /* sem histórico, o cartão continua */ }
+  }
+  jaGravou.add(`${arq}|${apelido}|${dia}`)
+  const antes = linhas.filter((l) => l.dia < dia).map((l) => ({ pct: l.pct, dias: Math.round((Date.parse(dia) - Date.parse(l.dia)) / 86_400_000) })).filter((l) => l.dias <= 7)
+  return antes.length ? antes[0] : null
+}
+
 export function percentualFase(fase, mapaEstado) {
   const itens = fase?.itens || []
   const marcados = itens.filter(itemFeito).length
