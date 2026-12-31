@@ -93,6 +93,13 @@ async function lerWorktrees() {
   return { lista }
 }
 
+// Ramo que já foi para a produção, ou cujas mudanças já estão na principal (mesmo conteúdo, outro commit), não está parado.
+export async function ramoJaEntrou(pasta, ref) {
+  if ((await gitLista(['merge-base', '--is-ancestor', 'HEAD', 'origin/producao'], pasta)).ok) return true
+  const r = await gitLista(['rev-list', '--count', '--cherry-pick', '--right-only', '--no-merges', `${ref}...HEAD`], pasta)
+  return r.ok && r.saida.trim() === '0'
+}
+
 async function lerUmaWorktree(w) {
   if (w.sumiu || !existsSync(w.pasta)) { w.sumiu = true; return }
   const c = w.pasta
@@ -123,6 +130,7 @@ async function lerUmaWorktree(w) {
   w.naoEnviados = aFrente.ok ? Number(aFrente.saida) : null
   w.temCommitProprio = w.naoEnviados !== 0 || !naMain.ok   // depois de naoEnviados (antes lia o valor ainda vazio)
   w.jaNaMain = naMain.ok
+  w.entrou = naMain.ok || await ramoJaEntrou(c, REF())
 }
 
 async function lerPRs() {
@@ -651,7 +659,7 @@ function montar({ wt, prs, main, plano, controle, implantacao, robo, prsJuntados
     if (w.solto && !w.jaNaMain) alertas.push({ grave: false, titulo: `${p} está sem branch (HEAD solto)`, texto: 'Commits feitos aqui podem se perder.' })
     if (!w.emMerge && !w.emRebase && (w.soltos.length || w.alterados.length))
       alertas.push({ grave: false, titulo: `Arquivos sem commit em ${p}`, texto: `${w.alterados.length} alterado(s), ${w.soltos.length} novo(s) sem commit: ${[...w.alterados, ...w.soltos].slice(0, 5).join(', ')}${w.alterados.length + w.soltos.length > 5 ? '…' : ''}` })
-    if (w.branch && !w.jaNaMain && w.ultimoCommit && diasDesde(w.ultimoCommit.quando) > DIAS_PARADA)
+    if (w.branch && !w.entrou && w.ultimoCommit && diasDesde(w.ultimoCommit.quando) > DIAS_PARADA)
       alertas.push({ grave: false, titulo: `${w.branch} parada há ${diasDesde(w.ultimoCommit.quando)} dias`, texto: `Pasta ${p}, ainda fora da main.` })
   }
   for (const p of prs.abertos || []) {
