@@ -290,7 +290,16 @@ async function lerControle() {
   if (!texto) return { erro: `${P().controle} ainda não existe`, itens: [], decidido: vazioDecidido(), trabalhando: [] }
   const decidido = lerDecidido(texto)
   const trabalhando = lerTrabalhando(texto)
-  const linhas = secao(texto, SECAO_ESPERA)
+  // Pasta atrasada (a versão oficial tem commit mais novo do arquivo): o "Esperando por" sai da oficial.
+  let textoEspera = texto
+  if (rel && P().ref && fonte === abs) {
+    const [o, h] = await Promise.all([REF(), 'HEAD'].map((r) => git(['log', '-1', '--format=%ct', r, '--', rel])))
+    if (o.ok && h.ok && Number(o.saida) > Number(h.saida)) {
+      const r = await git(['show', `${REF()}:${rel}`])
+      if (r.ok) { textoEspera = r.saida; fonte = `${REF()}:${rel}`; mtime = Number(o.saida) * 1000 }
+    }
+  }
+  const linhas = secao(textoEspera, SECAO_ESPERA)
   if (!linhas) return { fonte, erro: 'o CONTROLE.md não tem a seção "## Esperando por …" (por exemplo "## Esperando por você")', itens: [], decidido, trabalhando }
   const itens = []
   for (const l of linhas) {
