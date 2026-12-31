@@ -97,7 +97,7 @@ async function lerWorktrees() {
 export async function ramoJaEntrou(pasta, ref) {
   if ((await gitLista(['merge-base', '--is-ancestor', 'HEAD', 'origin/producao'], pasta)).ok) return true
   const r = await gitLista(['rev-list', '--count', '--cherry-pick', '--right-only', '--no-merges', `${ref}...HEAD`], pasta)
-  return r.ok && r.saida.trim() === '0'
+  return r.ok ? r.saida.trim() === '0' : null   // null = não consegui conferir (ex.: tempo esgotado)
 }
 
 // A entrega se compara com o destino dela (ex.: produção), não sempre com a principal.
@@ -109,7 +109,7 @@ async function entrouGuardado(pasta, ref, ultimo) {
   const k = `${pasta}|${ref}|${ultimo.quando}|${ultimo.assunto}`, g = guardaEntrou.get(k)
   if (g && Date.now() - g.em < 30 * 60_000) return g.v
   const v = await ramoJaEntrou(pasta, ref)
-  guardaEntrou.set(k, { v, em: Date.now() })
+  if (v !== null) guardaEntrou.set(k, { v, em: Date.now() })   // falha não se guarda
   return v
 }
 

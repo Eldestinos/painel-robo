@@ -17,6 +17,7 @@ test('ramo parado só conta se não foi para a produção nem para a principal',
     g('update-ref', 'refs/remotes/origin/producao', 'HEAD')
     assert.equal(await ramoJaEntrou(d, 'main'), true)
     g('update-ref', '-d', 'refs/remotes/origin/producao')
+    assert.equal(await ramoJaEntrou(d, 'nao-existe'), null)
     g('checkout', '-q', 'main'); salva('outro'); g('cherry-pick', 'x'); g('checkout', '-q', 'x')
     assert.equal(await ramoJaEntrou(d, 'main'), true)
   } finally { rmSync(d, { recursive: true, force: true }) }
