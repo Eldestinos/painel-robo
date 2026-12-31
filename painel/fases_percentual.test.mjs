@@ -65,3 +65,10 @@ test('cores: 100 verde, parcial âmbar, 0 e "—" cinza', () => {
   assert.match(detalhePct({ fonte: 'nenhuma' }), /Sem como contar/)
 })
 
+
+test('cartão do projeto: o percentual conta itens, não a média das fases', async () => {
+  const { progressoPlano } = await import('./novo.mjs')
+  // 18 de 18 numa fase e 0 de 2 na outra: 90% do trabalho feito. A média das fases dizia 50%.
+  const r = progressoPlano({ fases: [{ n: 'Fase 1', titulo: 'a', andamento: { pct: 100, feitos: 18, total: 18 } }, { n: 'Fase 2', titulo: 'b', andamento: { pct: 0, feitos: 0, total: 2 } }] })
+  assert.equal(r.pct, 90)
+})

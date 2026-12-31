@@ -165,7 +165,10 @@ export function progressoPlano(plano) {
   if (!fs.length) return null
   const pcts = fs.map((f) => f.andamento?.pct)
   if (pcts.every((x) => x == null)) return { pct: null, texto: `${fs.length} fases · sem percentual` }
-  const pct = Math.round(pcts.reduce((s, x) => s + (x ?? 0), 0) / fs.length)
+  // Conta item, não fase: na média das fases, 3 itens parados pesavam o mesmo que 18 entregues.
+  const total = fs.reduce((s, f) => s + (f.andamento?.total ?? f.itens?.length ?? 0), 0)
+  const feitos = fs.reduce((s, f) => s + (f.andamento?.feitos ?? 0), 0)
+  const pct = total ? Math.round((feitos / total) * 100) : 0
   const i = fs.findIndex((f) => (f.andamento?.pct ?? 0) < 100)
   return { pct, texto: i < 0 ? `${fs.length} fases · todas feitas` : `primeira fase que falta: ${fs[i].n.toLowerCase()} de ${fs.length} · ${limpo(fs[i].titulo)}` }
 }
