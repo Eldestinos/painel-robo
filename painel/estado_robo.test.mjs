@@ -46,6 +46,7 @@ test('trabalhando pela fila: status rodando com processo vivo; processo morto n�
   const st = (pid) => writeFileSync(join(dados, 'estado', 'robo_status.json'), JSON.stringify({ estado: 'rodando', pid, tarefa: 'T1', pasta: 'Teste_x', descricao: 'Escrever o teste do aviso. Detalhe longo.' }))
   st(process.pid)
   let e = est()
+  assert.ok(e.itens.every((i) => !String(i.texto).startsWith('[ ]')))
   assert.equal(e.estado, 'trabalhando'); assert.equal(tituloAba(e), '● Trabalhando — PainelRobô')
   assert.match(e.agoraTexto, /^Escrever o teste do aviso \(Projeto Teste\)$/)
   const h = barraEstadoHtml(e)
@@ -58,6 +59,7 @@ test('trabalhando pelo gerente: marcador RODANDO com PID vivo; PID morto não co
   limpar()
   writeFileSync(arquivoRodando('teste', ger), JSON.stringify({ pid: process.pid, texto: 'montando o plano do dia' }))
   let e = est()
+  assert.ok(e.itens.every((i) => !String(i.texto).startsWith('[ ]')))
   assert.equal(e.estado, 'trabalhando'); assert.match(e.agoraTexto, /montando o plano do dia \(Projeto Teste\)/)
   assert.match(barraEstadoHtml(e, { formPausa: (a, ac, r) => `<form>${a}${ac}${r}</form>` }), /<form>teste?pausarPausar gerente · [^<]*<\/form>|<form>testepausarPausar gerente · [^<]*<\/form>/)
   writeFileSync(arquivoRodando('teste', ger), JSON.stringify({ pid: 2147483646 }))
@@ -66,9 +68,10 @@ test('trabalhando pelo gerente: marcador RODANDO com PID vivo; PID morto não co
 
 test('precisa de você: suas (controle, perguntas, cartões, aprovações) e no total (+ fila [~]/[!]); título com o número', () => {
   limpar()
-  writeFileSync(join(proj, 'CONTROLE.md'), '# C\n\n## Esperando por você\n- Decidir A\n- Decidir B\n')
+  writeFileSync(join(proj, 'CONTROLE.md'), '# C\n\n## Esperando por você\n- Decidir A\n- [ ] Decidir B\n')
   fila('- [~] T1 | ALTA | Area: a | Depende: nenhuma | Pasta: P | uma\n- [!] T2 | ALTA | Area: b | Depende: nenhuma | Pasta: P | duas\n')
   let e = est()
+  assert.ok(e.itens.every((i) => !String(i.texto).startsWith('[ ]')))
   assert.equal(e.estado, 'precisa'); assert.equal(e.esperando, 2); assert.equal(e.total, 4)
   assert.deepEqual(e.porProjeto.teste, { suas: 2, total: 2 })   // a fila ("Pasta: P") não casa com o projeto: só entra no total geral
   assert.equal(e.itens.length, e.total); assert.equal(e.itens.filter((i) => i.suas).length, e.esperando)

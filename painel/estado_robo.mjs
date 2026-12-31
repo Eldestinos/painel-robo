@@ -178,7 +178,7 @@ export function estadoRobo({ agora = new Date(), dados = pastasRobo().dados, pas
       if (marcas[chave]) continue
       const av = avaliarAviso({ titulo: t, texto: '' }, { agora: agora.getTime(), juntados })
       if (av.esconder) continue
-      mais({ proj: p.apelido, tipo: 'decisão', suas: true, texto: String(bruto), chave, titulo: t, velha: av.velha })
+      mais({ proj: p.apelido, tipo: 'decisão', suas: true, texto: String(bruto).replace(/^\[ \]\s*/, ''), chave, titulo: t, velha: av.velha })
     }
     // Decisão que existe só na página de gráficos (não repetida no CONTROLE.md): entra na contagem também.
     for (const d of decisoesDaPagina.get(p.apelido) || []) {
