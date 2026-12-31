@@ -206,7 +206,7 @@ export function executarClaude(pedido, cwd, { modelo, esforco, minutos = 5, turn
       if (!j) return res({ ok: false, erro: `saída do Claude ilegível (código ${status}) ${err.slice(0, 300)}` })
       const u = j.usage || {}
       const tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0)
-      if (registrar) registrarGasto({ origem, tarefa, nivel: sel.nivel, modelo: sel.modelo, esforco: sel.esforco, custoUSD: Number(j.total_cost_usd) || 0, tokens, ok: !j.is_error })
+      if (registrar) registrarGasto({ origem, tarefa, projeto: String(cwd || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop(), nivel: sel.nivel, modelo: sel.modelo, esforco: sel.esforco, custoUSD: Number(j.total_cost_usd) || 0, tokens, ok: !j.is_error })
       res({ ok: !j.is_error, texto: j.result || '', custoUSD: Number(j.total_cost_usd) || 0,
         tokens: (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0),
         erro: j.is_error ? String(j.result || j.subtype || 'erro').slice(0, 300) : '' })

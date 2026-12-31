@@ -72,3 +72,13 @@ test('cartão do projeto: o percentual conta itens, não a média das fases', as
   const r = progressoPlano({ fases: [{ n: 'Fase 1', titulo: 'a', andamento: { pct: 100, feitos: 18, total: 18 } }, { n: 'Fase 2', titulo: 'b', andamento: { pct: 0, feitos: 0, total: 2 } }] })
   assert.equal(r.pct, 90)
 })
+
+test('histórico do percentual: grava uma vez por dia e compara com o de até 7 dias atrás', async () => {
+  const { historicoPercentual } = await import('./fases_percentual.mjs')
+  const arq = join(mkdtempSync(join(tmpdir(), 'hist-')), 'percentual.jsonl')
+  assert.equal(historicoPercentual('p', 60, { arq, agora: new Date('2026-12-20T12:00:00Z') }), null)
+  historicoPercentual('p', 61, { arq, agora: new Date('2026-12-20T18:00:00Z') })
+  const r = historicoPercentual('p', 75, { arq, agora: new Date('2026-12-25T12:00:00Z') })
+  assert.deepEqual(r, { pct: 60, dias: 5 }, 'o segundo valor do mesmo dia não regrava')
+  assert.equal(historicoPercentual('p', 80, { arq, agora: new Date('2027-01-20T12:00:00Z') }), null, 'mais de 7 dias não compara')
+})

@@ -13,7 +13,8 @@ import { estadoRobo, tituloAba, barraEstadoHtml, CSS_ESTADO, textoPar, textoEspe
 import { linhasAoVivo, linhasAoVivoGeral, pastasGitComCache } from './ao_vivo.mjs'
 import { doProjeto, itensAlerta, blocoSessoes, duracao, lerAtividade, filtrar } from './atividade.mjs'
 import { resumoDoDia, lerDecisoes } from './gerente_auto.mjs'
-import { classePct, textoPct, detalhePct, NOTA_REGRA } from './fases_percentual.mjs'
+import { classePct, textoPct, detalhePct, NOTA_REGRA, historicoPercentual } from './fases_percentual.mjs'
+import { decisoesParadas } from './decisoes.mjs'
 import { ICONE_ABA, SCRIPT_TEMA, BOTAO_TEMA, ehOKit } from './marca/tema.mjs'
 import { simplificar } from './simples.mjs'
 import { VERSAO } from './versao.mjs'
@@ -126,6 +127,7 @@ function cabecalho({ lista, atual, aba, est, direita = '', volta }) {
   const nav = `<nav class="nv-nav" aria-label="Seções"><a href="${atual ? `/novo/p/${esc(atual.apelido)}` : '/novo'}"${aba === 'geral' || aba === 'agora' ? ' aria-current="page"' : ''}>Visão geral</a>`
     + (atual && (atual.painelBonito || atual.plano) ? `<a href="/novo/p/${esc(atual.apelido)}/graficos"${aba === 'graficos' ? ' aria-current="page"' : ''}>Gráficos e fases</a>` : '')
     + `<a href="${atual ? `/novo/p/${esc(atual.apelido)}/atividade` : '/novo/atividade'}"${aba === 'atividade' ? ' aria-current="page"' : ''}>Atividade</a>`
+    + `<a href="/novo/decisoes"${aba === 'decisoes' ? ' aria-current="page"' : ''}>Decisões</a>`
     + `<a href="/novo/robo"${aba === 'robo' ? ' aria-current="page"' : ''}>Robô</a></nav>`
   const pills = `${sel}${nav}<div class="nv-direita">${direita}${BOTAO_AVISOS}${BOTAO_TEMA}</div>`
   const formPausa = (apelido, acao, rotulo, cls) => `<form method="post" action="/acao/gerente"><input type="hidden" name="apelido" value="${esc(apelido)}"><input type="hidden" name="acao" value="${esc(acao)}"><input type="hidden" name="volta" value="${esc(volta)}"><button class="${esc(cls)}">${esc(rotulo)}</button></form>`
@@ -220,7 +222,9 @@ export async function paginaNovoGeral({ nonce = '' } = {}) {
       if (r.pr.conflito) selos.push(selo('al', `${r.pr.conflito} em conflito`))
     }
     const pr = progressoPlano(r.plano)
-    const prog = pr ? `<div class="prog">${pr.pct != null ? barra(pr.pct) : ''}<div class="t">${esc(pr.texto)}${pr.pct != null ? ` · ${pr.pct}%` : ''}</div></div>` : '<div class="prog"><div class="t">este projeto não tem plano cadastrado</div></div>'
+    const antes = pr ? historicoPercentual(p.apelido, pr.pct) : null
+    const mudou = antes && pr.pct != null ? ` · ${pr.pct === antes.pct ? 'igual' : (pr.pct > antes.pct ? '+' : '') + (pr.pct - antes.pct) + ' pontos'} em ${antes.dias} ${antes.dias === 1 ? 'dia' : 'dias'}` : ''
+    const prog = pr ? `<div class="prog">${pr.pct != null ? barra(pr.pct) : ''}<div class="t">${esc(pr.texto)}${pr.pct != null ? ` · ${pr.pct}%${mudou}` : ''}</div></div>` : '<div class="prog"><div class="t">este projeto não tem plano cadastrado</div></div>'
     return `<a class="cartao card" href="/novo/p/${esc(p.apelido)}"><div class="cab">${logoNovo(p, true)}<div><h3>${nomeLogo(p)}</h3><div class="repo tec">${esc(p.github || '')}</div></div></div>
 <div class="selos">${selos.join('')}</div>${prog}<div class="quando tec">${esc(p.pasta)}${r.branch ? ` · branch ${esc(r.branch)}` : ''}${r.ultimo ? ` · último na ${esc(r.ref)}: ${esc(r.ultimo.hash)} ${ha(r.ultimo.quando)}` : ''}</div></a>`
   }
@@ -518,6 +522,16 @@ export function resumoPlanosHtml(lista) {
 }
 
 /* ================= atividade das sessões ================= */
+/* Quadro das decisões paradas: todos os projetos numa lista, da mais antiga para a mais nova. Só leitura. */
+export function paginaNovoDecisoes({ lista = [], nonce = '', itens = decisoesParadas(lista) } = {}) {
+  const est = estadoRobo()
+  const linhas = itens.map((i) => `<tr><td><b>${esc(i.projeto)}</b></td><td>${esc(i.titulo)}</td><td>${i.dias == null ? '—' : `${i.dias} ${i.dias === 1 ? 'dia' : 'dias'}`}</td></tr>`).join('')
+  const corpo = `<div class="titulo-linha"><div style="flex:1;min-width:200px"><h1>Decisões paradas</h1><p class="nv-sub">${itens.length} esperando por você, da mais antiga para a mais nova</p></div></div>
+<section class="card" aria-label="Decisões paradas"><div class="rolar"><table><thead><tr><th>Projeto</th><th>O que espera</th><th>Há quanto tempo</th></tr></thead><tbody>${linhas || '<tr><td colspan="3">Nada esperando por você.</td></tr>'}</tbody></table></div></section>
+<p class="rodape tec">Lido da seção “Esperando por” do controle de cada projeto, na branch principal. O tempo conta do dia em que o item apareceu ali. Só leitura.</p>`
+  return moldura({ titulo: `Decisões — ${tituloAba(est)}`, nonce, corpo, barra: cabecalho({ lista, atual: null, aba: 'decisoes', est, volta: '/novo/decisoes' }) })
+}
+
 export async function paginaNovoAtividade({ projeto = null, lista = [], nonce = '' } = {}) {
   const todas = lerAtividade()
   const r = projeto ? filtrar(todas, doProjeto(projeto)) : todas

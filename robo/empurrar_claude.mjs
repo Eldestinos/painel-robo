@@ -269,7 +269,7 @@ for (let ciclo = 1; ciclo <= MAX_CICLOS; ciclo++) {
   const tol = { ...tol0, minutos: Math.min(tol0.minutos, sel.minutos || tol0.minutos), maxTurnos: Math.min(tol0.maxTurnos, sel.turnos || tol0.maxTurnos) };
   console.log(`IA: ${sel.nivel} (${sel.modelo}, esforço ${sel.esforco})${sel.motivo ? " — " + sel.motivo : ""}; até ${tol.maxTurnos} turnos e ${tol.minutos} min`);
   const res = await executar(t, tol, sel);
-  registrarGasto({ origem: "fila", tarefa: t.id, nivel: sel.nivel, modelo: sel.modelo, esforco: sel.esforco, custoUSD: res.custoUSD, tokens: res.tokens, ok: !res.error && res.status === 0 });
+  registrarGasto({ origem: "fila", tarefa: t.id, projeto: t.projeto, nivel: sel.nivel, modelo: sel.modelo, esforco: sel.esforco, custoUSD: res.custoUSD, tokens: res.tokens, ok: !res.error && res.status === 0 });
   const saida = res.stdout || "";
 
   // Falha de ambiente (login, limite, rede) não é culpa da tarefa: para sem mexer na fila.

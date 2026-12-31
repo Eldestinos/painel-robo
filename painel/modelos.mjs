@@ -54,15 +54,16 @@ export function gastoPorDia({ dias = 7, agora = new Date(), registro, historico 
   return ultimosDias(dias, agora).map((dia) => {
     const doDia = linhas.filter((l) => hojeISO(new Date(l.quando)) === dia)
     const chamadas = { leve: 0, padrao: 0, forte: 0 }
-    const porOrigem = {}
+    const porOrigem = {}, porProjeto = {}
     if (doDia.length) {
       let total = 0
       for (const l of doDia) {
         total += Number(l.custoUSD) || 0
         if (chamadas[l.nivel] !== undefined) chamadas[l.nivel]++
         porOrigem[l.origem] = arred((porOrigem[l.origem] || 0) + (Number(l.custoUSD) || 0))
+        if (l.projeto) porProjeto[l.projeto] = arred((porProjeto[l.projeto] || 0) + (Number(l.custoUSD) || 0))
       }
-      return { dia, totalUSD: arred(total), chamadas, porOrigem, fonte: 'registro' }
+      return { dia, totalUSD: arred(total), chamadas, porOrigem, porProjeto, fonte: 'registro' }
     }
     const h = antigo[dia]
     if (h) return { dia, totalUSD: arred(h.gerente + h.chat), chamadas, porOrigem: { gerente: arred(h.gerente), chat: arred(h.chat) }, fonte: 'historico' }
@@ -112,7 +113,8 @@ export function blocoGastoHtml({ agora = new Date(), modelos = lerModelos(), reg
   const nv = modelos.niveis
   const linhas = dias.map((d) => {
     const c = d.chamadas, n = c.leve + c.padrao + c.forte
-    const quem = Object.entries(d.porOrigem).map(([o, v]) => `${esc(o)} ${usd(v)}`).join(', ')
+    const proj = Object.entries(d.porProjeto || {}).map(([o, v]) => `${esc(o)} ${usd(v)}`).join(', ')
+    const quem = Object.entries(d.porOrigem).map(([o, v]) => `${esc(o)} ${usd(v)}`).join(', ') + (proj ? ` · por projeto: ${proj}` : '')
     return `<tr><td>${dm(d.dia)}</td><td>${d.fonte === 'nada' ? '—' : usd(d.totalUSD)}</td><td>${d.fonte === 'registro' ? `${c.leve} leve · ${c.padrao} padrão · ${c.forte} forte` : d.fonte === 'historico' ? 'sem detalhe (dia antigo)' : '—'}</td><td>${quem || '—'}${n ? '' : ''}</td></tr>`
   }).join('')
   const lista = usos || usoPorTarefa()

@@ -5,7 +5,7 @@
  *   e grava local/painel/vigia.json (escrita atômica). Correções "seguras" ficam em local/painel/vigia-feito.jsonl.
  * - Nunca apaga pasta, nunca mexe em git, nunca escreve em outro projeto.
  */
-import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, statSync, readdirSync } from 'node:fs'
 import { execFileSync, spawn } from 'node:child_process'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -60,10 +60,64 @@ export function casoGerente(projeto, r, agora = new Date()) {
   return out
 }
 
-/** 4. Pasta de trabalho (.trabalho/*) cujo trabalho já está na main. pastas: [{ nome, limpa, ancestral, naPonta }] */
+/** 4. Pastas de trabalho (.trabalho/*) cujo trabalho já está na main: UM alerta por projeto, não um por pasta
+ * (com 100 pastas o cartão virava 100 linhas iguais e escondia o resto). pastas: [{ nome, limpa, ancestral, naPonta }] */
 export function casoPastas(projeto, pastas) {
-  return (pastas || []).filter((p) => p.limpa && p.ancestral && !p.naPonta)
-    .map((p) => A('pasta-na-main', projeto, `A pasta de trabalho ".trabalho/${p.nome}" já está na main e sem mudanças soltas.`, `Peça ao coordenador para liberar a pasta ${p.nome} (não apago sozinho).`))
+  const n = (pastas || []).filter((p) => p.limpa && p.ancestral && !p.naPonta).map((p) => p.nome)
+  if (!n.length) return []
+  const nomes = n.slice(0, 3).join(', ') + (n.length > 3 ? ` e mais ${n.length - 3}` : '')
+  return [A('pasta-na-main', projeto, n.length === 1 ? `A pasta de trabalho ".trabalho/${n[0]}" já está na main e sem mudanças soltas.` : `${n.length} pastas de trabalho já estão na main e sem mudanças soltas: ${nomes}.`,
+    'Para ver a lista: node ferramentas/limpar_pastas.mjs <pasta do projeto>. Para liberar: o mesmo comando com --apagar (o painel não apaga sozinho).')]
+}
+
+/** 10. Plano ou controle lido de fora da pasta do projeto: o painel não acha a versão da branch principal e mostra o
+ * que estiver naquele arquivo, mesmo velho (um projeto ficou 11 dias lendo uma cópia parada). p: item do projetos.json */
+export function casoCopiaParada(p) {
+  const norm = (c) => resolve(String(c)).replace(/\\/g, '/').toLowerCase()
+  const base = p?.pasta ? norm(p.pasta) + '/' : null
+  return ['plano', 'controle'].filter((k) => base && p[k] && /^([a-zA-Z]:)?[\\/]/.test(p[k]) && !norm(p[k]).startsWith(base))
+    .map((k) => A('copia-parada', p.apelido, `O ${k} deste projeto é lido de "${p[k]}", fora da pasta do projeto.`, `Aponte "${k}" no projetos.json para o arquivo dentro de ${p.pasta}: aí o painel lê a versão da branch principal.`))
+}
+
+/** 12. Entregas que estão na main e ainda não foram para a produção. Só para projeto com "producao" no
+ * projetos.json (a branch de onde a produção é publicada, ex.: "origin/producao"). n: quantas entregas faltam. */
+export function casoProducao(projeto, n) {
+  return n > 0 ? [A('falta-producao', projeto, `A main tem ${n === 1 ? 'uma entrega que ainda não está' : n + ' entregas que ainda não estão'} na produção.`, 'Publicar é decisão do dono: o painel só mostra.')] : []
+}
+
+/** 13. Cópia de segurança atrasada. Só para projeto com "backup" no projetos.json (a pasta onde as cópias chegam).
+ * ultima: ms do arquivo mais novo da pasta (ultimaCopia), ou 0 se não achou nenhum. */
+export function casoBackup(projeto, ultima, agora = Date.now()) {
+  if (!ultima) return [A('backup-atrasado', projeto, 'Não achei nenhuma cópia de segurança na pasta configurada.', 'Confira a pasta "backup" do projeto no projetos.json e se a cópia está rodando.')]
+  const dias = Math.floor((agora - ultima) / 86_400_000)
+  return dias >= 2 ? [A('backup-atrasado', projeto, `A última cópia de segurança tem ${dias} dias.`, 'O combinado é uma por dia: veja por que a cópia não rodou.')] : []
+}
+/** Data do arquivo mais novo da pasta, olhando até dois níveis (banco/, arquivos/...). */
+export function ultimaCopia(pasta, nivel = 0) {
+  let m = 0
+  try { for (const e of readdirSync(pasta, { withFileTypes: true })) { const c = join(pasta, e.name); m = Math.max(m, e.isDirectory() ? (nivel < 2 ? ultimaCopia(c, nivel + 1) : 0) : statSync(c).mtimeMs) } } catch { /* pasta fora do ar: conta como sem cópia */ }
+  return m
+}
+
+/** 14. Teste semanal (ferramentas/teste_semanal.mjs grava em testes.jsonl). Só para projeto com "teste" no projetos.json. */
+export function casoTeste(projeto, linhas, agora = Date.now()) {
+  const u = (linhas || []).filter((x) => x && x.projeto === projeto).pop()
+  if (!u) return [A('teste-semanal', projeto, 'O teste semanal deste projeto nunca rodou.', 'Rode: node ferramentas/teste_semanal.mjs ' + projeto)]
+  if (!u.ok) return [A('teste-semanal', projeto, `O teste semanal falhou em ${new Date(u.quando).toLocaleDateString('pt-BR')} (${u.branch || '?'} ${u.commit || ''}).`, u.fim || 'Rode o teste do projeto para ver o erro.')]
+  return agora - Date.parse(u.quando) > 8 * 86_400_000 ? [A('teste-semanal', projeto, `O teste semanal não roda desde ${new Date(u.quando).toLocaleDateString('pt-BR')}.`, 'Rode: node ferramentas/teste_semanal.mjs ' + projeto)] : []
+}
+const lerJsonl = (arq) => { try { return readFileSync(arq, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l) } catch { return null } }) } catch { return [] } }
+
+/** 11. O iniciador religou o painel ou a fila por não responder (iniciar.mjs grava em local/saude.jsonl). */
+export function casoReligado(linhas, agora = Date.now()) {
+  const r = (linhas || []).filter((x) => x && agora - Date.parse(x.quando) < 86_400_000)
+  if (!r.length) return []
+  const u = r[r.length - 1]
+  return [A('religado', 'PainelRobô', `Nas últimas 24 horas o iniciador religou ${r.length === 1 ? 'uma vez' : r.length + ' vezes'} um programa que parou de responder (o último: ${u.nome}, às ${new Date(u.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}).`,
+    r.length > 2 ? 'Mais de duas vezes num dia não é acaso: vale olhar o que estava rodando nessas horas.' : 'A fila volta pausada depois de religada: confira se precisa ativar.')]
+}
+export const lerSaude = (pasta = join(dirname(fileURLToPath(import.meta.url)), '..', 'local')) => {
+  try { return readFileSync(join(pasta, 'saude.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l) } catch { return null } }) } catch { return [] }
 }
 
 /** 5. Tarefa pendente cujo Escopo aponta para arquivo que não existe. tarefas: lerFila().tarefas; existe(rel) => boolean */
@@ -182,11 +236,16 @@ export function vigiar(opc = {}) {
     const { entregasDoProjeto } = await import('./pergunta_feita.mjs')
     let fila = null; try { fila = lerFila() } catch { /* sem fila */ }
     let decisoes = []; try { decisoes = lerDecisoes({ pasta: PASTA_GERENTE }).filter((d) => new Date(d.quando).toDateString() === agora.toDateString()) } catch { /* sem decisões */ }
+    alertas.push(...casoReligado(lerSaude(), agora.getTime()))
     for (const p of lerProjetos().lista || []) {
       try {
+        alertas.push(...casoCopiaParada(p))
+        if (p.backup) alertas.push(...casoBackup(p.apelido, ultimaCopia(p.backup), agora.getTime()))
+        if (p.teste) alertas.push(...casoTeste(p.apelido, lerJsonl(join(pastaVigia(), 'testes.jsonl')), agora.getTime()))
         const g = lerTrabalhoDoDia(p.apelido, { agora })
         if (p.gerente) alertas.push(...casoGerente(p.apelido, g, agora))
         if (p.pasta && existsSync(p.pasta)) {
+          if (p.producao) alertas.push(...casoProducao(p.apelido, Number(git(p.pasta, ['rev-list', '--count', '--first-parent', `${p.producao}..origin/main`]).saida) || 0))
           const pastas = lerPastas(p.pasta)
           alertas.push(...casoPastas(p.apelido, pastas))
           const desde = Date.parse(g?.quando || '') || agora.getTime() - 86_400_000
