@@ -26,10 +26,16 @@ export function montar(projetos) {
     `${p.nome}: ${p.itens.length} (${p.itens.slice(0, 2).join("; ")}${p.itens.length > 2 ? "; e mais " + (p.itens.length - 2) : ""})`).join("\n");
 }
 
+const git = (cwd, a) => { try { return execFileSync("git", ["-C", cwd, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { return ""; } };
+
+/** O controle que vale: o do disco, salvo se a origin/main tiver um commit mais novo do arquivo (pasta atrasada). */
 export function lerControle(p) {
+  if (!p.controle) return "";
   const rel = path.relative(p.pasta, path.resolve(p.pasta, p.controle)).replace(/\\/g, "/");
-  if (!rel.startsWith("..")) try { return execFileSync("git", ["-C", p.pasta, "show", `origin/main:${rel}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { /* sem origin/main: cai no disco */ }
-  try { return fs.readFileSync(path.resolve(p.pasta, p.controle), "utf8"); } catch { return ""; }
+  const quando = (ref) => Number(git(p.pasta, ["log", "-1", "--format=%ct", ref, "--", rel])) || 0;
+  const oficial = () => git(p.pasta, ["show", `origin/main:${rel}`]);
+  if (!rel.startsWith("..") && quando("origin/main") > quando("HEAD")) { const t = oficial(); if (t) return t; }
+  try { return fs.readFileSync(path.resolve(p.pasta, p.controle), "utf8"); } catch { return rel.startsWith("..") ? "" : oficial(); }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {

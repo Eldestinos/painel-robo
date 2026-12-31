@@ -17,6 +17,7 @@ import { classePct, textoPct, detalhePct, NOTA_REGRA, historicoPercentual } from
 import { decisoesParadas } from './decisoes.mjs'
 import { ICONE_ABA, SCRIPT_TEMA, BOTAO_TEMA, ehOKit } from './marca/tema.mjs'
 import { simplificar } from './simples.mjs'
+import { blocoGastoHtml, CSS_GASTO } from './modelos.mjs'
 import { VERSAO } from './versao.mjs'
 import { lerResolvidos } from './avisos.mjs'
 import { lerAndamento, andamentoHtml, lerGrupos, gruposDosProjetos, andamentoDoProjeto, NOME_MAX } from './andamento.mjs'
@@ -141,7 +142,7 @@ function moldura({ titulo, nonce, corpo, barra }) {
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">${ICONE_ABA}${PWA_HEAD}
 <title>${esc(titulo)}</title>
 <meta name="painel-versao" content="${VERSAO.id}"><link rel="stylesheet" href="${CSS_NOVO}">
-<style>${CSS_ESTADO}</style>
+<style>${CSS_ESTADO}${CSS_GASTO}</style>
 <script${n}>${SCRIPT_MODO_CEDO}</script>
 <script${n}>${SCRIPT_TEMA}</script>
 <noscript><meta http-equiv="refresh" content="60"></noscript></head><body class="nv">
@@ -460,6 +461,7 @@ export async function paginaNovoRobo({ lista = [], nonce = '' } = {}) {
   { id: 'espera', w: 1, html: lado },
   { id: 'licoes', w: 1, html: licoes },
   { id: 'diario', w: 2, html: diario },
+  { id: 'gasto', w: 2, html: `<div class="card rolar">${blocoGastoHtml()}</div>` },
 ])}`
   }
   return moldura({ titulo: tituloAba(est), nonce, corpo: depoisDoTitulo(corpo, andamentoTopo({ est, lista })), barra: cabecalho({ lista, atual: null, aba: 'robo', est, volta: '/novo/robo', direita: `<a class="btn" href="">Atualizar</a>` }) })

@@ -25,6 +25,7 @@ import { join } from 'node:path'
 import { pastasRobo } from './robo.mjs'
 import { lerProjetos, absolutoNoProjeto } from './projetos.mjs'
 import { lerControle } from './gerente.mjs'
+import { lerControle as textoDoControle } from '../ferramentas/resumo_manha.mjs'
 import { lerResolvidos, chaveAviso, avaliarAviso } from './avisos.mjs'
 import { execFile } from 'node:child_process'
 import { PASTA_GERENTE, lerTrabalhoDoDia, historicoCusto, deveRodarAgora, HORA_GERENTE } from './gerente_rodada.mjs'
@@ -165,7 +166,7 @@ export function estadoRobo({ agora = new Date(), dados = pastasRobo().dados, pas
   const itens = []
   const mais = (i) => itens.push({ proj: '', ...i })
   for (const p of lista) {
-    let c = []; try { c = lerControle(lerTexto(absolutoNoProjeto(p, p.controle))).esperando } catch { /* sem controle */ }
+    let c = []; try { c = lerControle(textoDoControle(p)).esperando } catch { /* sem controle */ }
     // Aviso que já não vale some da tela (nada muda no CONTROLE.md): marcado "Já resolvi", item [x], ou pedido de juntar
     // uma entrega que já está na versão oficial. A chave é a mesma da tela antiga (painel/avisos.mjs), então a marca vale nas duas.
     const marcas = lerResolvidos()

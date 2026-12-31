@@ -102,7 +102,7 @@ const dm = (dia) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`
 const usd = (n) => `US$ ${Number(n).toFixed(2)}`
 
 export const CSS_GASTO = `
-.gasto table{border-collapse:collapse;width:100%;font-size:13px}.gasto th,.gasto td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--bd,#e3e1dc)}
+.gasto table{border-collapse:collapse;width:100%}.gasto th,.gasto td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--bd,#e3e1dc)}
 .gasto .meta-aviso{padding:8px 12px;border-radius:10px;background:#fff0cf;color:#6b4300;border:1px solid #EF9F27;margin:6px 0;font-weight:600}
 @media(prefers-color-scheme:dark){.gasto .meta-aviso{background:#3a2e12;color:#ffd98a}}`
 
