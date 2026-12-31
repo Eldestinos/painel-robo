@@ -641,14 +641,14 @@ function montar({ wt, prs, main, plano, controle, implantacao, robo, prsJuntados
       if (w.alterados.length || w.soltos.length) o.push(`${w.alterados.length} alterado(s), ${w.soltos.length} novo(s) sem commit`)
       const porRobo = robo?.status?.estado === 'rodando' && robo.status.pasta?.toLowerCase() === p.toLowerCase()
       if (o.length) emTrabalho.push({ titulo: `${p} — em trabalho (normal)`, texto: `${o.join('; ')}. ${porRobo ? `A fila de tarefas está nela (tarefa ${robo.status.tarefa}).` : 'Está listada em “Trabalhando agora”.'}` })
-      if (w.solto) alertas.push({ grave: false, titulo: `${p} está sem branch (HEAD solto)`, texto: 'Commits feitos aqui podem se perder.' })
+      if (w.solto && !w.jaNaMain) alertas.push({ grave: false, titulo: `${p} está sem branch (HEAD solto)`, texto: 'Commits feitos aqui podem se perder.' })
       continue
     }
     if (w.emMerge) alertas.push({ grave: true, titulo: `Mesclagem pela metade em ${p}`, texto: `Branch ${w.branch}. ${w.conflitos.length ? w.conflitos.length + ' arquivo(s) ainda em conflito.' : 'Os conflitos foram resolvidos, mas falta concluir a mesclagem (commit).'}` })
     if (w.emRebase) alertas.push({ grave: true, titulo: `Rebase pela metade em ${p}`, texto: `Branch ${w.branch}. Falta continuar ou abortar o rebase.` })
     if (w.emCherry) alertas.push({ grave: true, titulo: `Cherry-pick pela metade em ${p}`, texto: `Branch ${w.branch}.` })
     if (w.conflitos.length && !w.emMerge) alertas.push({ grave: true, titulo: `Conflito em ${p}`, texto: w.conflitos.slice(0, 6).join(', ') })
-    if (w.solto) alertas.push({ grave: false, titulo: `${p} está sem branch (HEAD solto)`, texto: 'Commits feitos aqui podem se perder.' })
+    if (w.solto && !w.jaNaMain) alertas.push({ grave: false, titulo: `${p} está sem branch (HEAD solto)`, texto: 'Commits feitos aqui podem se perder.' })
     if (!w.emMerge && !w.emRebase && (w.soltos.length || w.alterados.length))
       alertas.push({ grave: false, titulo: `Arquivos sem commit em ${p}`, texto: `${w.alterados.length} alterado(s), ${w.soltos.length} novo(s) sem commit: ${[...w.alterados, ...w.soltos].slice(0, 5).join(', ')}${w.alterados.length + w.soltos.length > 5 ? '…' : ''}` })
     if (w.branch && !w.jaNaMain && w.ultimoCommit && diasDesde(w.ultimoCommit.quando) > DIAS_PARADA)
