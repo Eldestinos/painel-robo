@@ -100,6 +100,9 @@ export async function ramoJaEntrou(pasta, ref) {
   return r.ok && r.saida.trim() === '0'
 }
 
+// A entrega se compara com o destino dela (ex.: produção), não sempre com a principal.
+export const refDaBase = (base, ref) => (base && base !== ref.replace(/^origin\//, '') ? `origin/${base}` : ref)
+
 async function lerUmaWorktree(w) {
   if (w.sumiu || !existsSync(w.pasta)) { w.sumiu = true; return }
   const c = w.pasta
@@ -134,7 +137,7 @@ async function lerUmaWorktree(w) {
 }
 
 async function lerPRs() {
-  const campos = 'number,title,headRefName,headRefOid,mergeable,mergeStateStatus,statusCheckRollup,isDraft,url,updatedAt'
+  const campos = 'number,title,headRefName,headRefOid,mergeable,mergeStateStatus,statusCheckRollup,isDraft,url,updatedAt,baseRefName'
   if (!P().github) return { semGithub: true, abertos: [], juntados: [] }
   const [abertos, juntados] = await Promise.all([
     gh(['pr', 'list', '--state', 'open', '--limit', '50', '--json', campos], P().github),
@@ -146,7 +149,7 @@ async function lerPRs() {
       const c = p.statusCheckRollup || []
       const ruim = c.filter((x) => (x.conclusion && !['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(x.conclusion)) || ['FAILURE', 'ERROR'].includes(x.state))
       const rodando = c.filter((x) => (x.status && x.status !== 'COMPLETED') || x.state === 'PENDING')
-      return { numero: p.number, titulo: p.title, branch: p.headRefName, oid: p.headRefOid, url: p.url, rascunho: p.isDraft,
+      return { numero: p.number, titulo: p.title, branch: p.headRefName, oid: p.headRefOid, base: p.baseRefName, url: p.url, rascunho: p.isDraft,
         conflito: p.mergeable === 'CONFLICTING' ? 'sim' : p.mergeable === 'MERGEABLE' ? 'nao' : 'calculando',
         ci: c.length === 0 ? 'sem' : ruim.length ? 'vermelho' : rodando.length ? 'rodando' : 'verde',
         ciFalhou: ruim.map((x) => x.name || x.context).filter(Boolean) }
@@ -154,7 +157,7 @@ async function lerPRs() {
     const jt = JSON.parse(juntados.saida || '[]').map((p) => ({ numero: p.number, titulo: p.title, branch: p.headRefName, quando: Date.parse(p.mergedAt), url: p.url }))
     // PR aberto cujo último commit já está na principal: o conteúdo entrou, o GitHub ainda não fechou.
     // O oid vem da resposta do gh e só passa se for um hash. Pasta particular: não compara (outro repositório).
-    await Promise.all(ab.map(async (p) => { p.jaNaMain = !particular() && /^[0-9a-f]{40}$/.test(p.oid || '') && (await git(['merge-base', '--is-ancestor', p.oid, REF()])).ok }))
+    await Promise.all(ab.map(async (p) => { p.jaNaMain = !particular() && /^[0-9a-f]{40}$/.test(p.oid || '') && (await git(['merge-base', '--is-ancestor', p.oid, refDaBase(p.base, REF())])).ok }))
     return { abertos: ab, juntados: jt }
   } catch (e) { return { erro: 'não consegui ler a resposta do gh: ' + e.message } }
 }

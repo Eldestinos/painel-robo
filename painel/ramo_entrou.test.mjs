@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ramoJaEntrou } from './gerar_painel.mjs'
+import { ramoJaEntrou, refDaBase } from './gerar_painel.mjs'
 
 test('ramo parado só conta se não foi para a produção nem para a principal', async () => {
   const d = mkdtempSync(join(tmpdir(), 'ramo-'))
@@ -20,4 +20,10 @@ test('ramo parado só conta se não foi para a produção nem para a principal',
     g('checkout', '-q', 'main'); salva('outro'); g('cherry-pick', 'x'); g('checkout', '-q', 'x')
     assert.equal(await ramoJaEntrou(d, 'main'), true)
   } finally { rmSync(d, { recursive: true, force: true }) }
+})
+
+test('entrega para a produção se compara com a produção', () => {
+  assert.equal(refDaBase('producao', 'origin/main'), 'origin/producao')
+  assert.equal(refDaBase('main', 'origin/main'), 'origin/main')
+  assert.equal(refDaBase(undefined, 'origin/main'), 'origin/main')
 })
