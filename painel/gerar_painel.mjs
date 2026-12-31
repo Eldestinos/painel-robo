@@ -93,6 +93,26 @@ async function lerWorktrees() {
   return { lista }
 }
 
+// Ramo que já foi para a produção, ou cujas mudanças já estão na principal (mesmo conteúdo, outro commit), não está parado.
+export async function ramoJaEntrou(pasta, ref) {
+  if ((await gitLista(['merge-base', '--is-ancestor', 'HEAD', 'origin/producao'], pasta)).ok) return true
+  const r = await gitLista(['rev-list', '--count', '--cherry-pick', '--right-only', '--no-merges', `${ref}...HEAD`], pasta)
+  return r.ok && r.saida.trim() === '0'
+}
+
+// A entrega se compara com o destino dela (ex.: produção), não sempre com a principal.
+export const refDaBase = (base, ref) => (base && base !== ref.replace(/^origin\//, '') ? `origin/${base}` : ref)
+
+// Ramo parado quase nunca muda: a resposta vale 30 minutos para o mesmo último commit.
+const guardaEntrou = new Map()
+async function entrouGuardado(pasta, ref, ultimo) {
+  const k = `${pasta}|${ref}|${ultimo.quando}|${ultimo.assunto}`, g = guardaEntrou.get(k)
+  if (g && Date.now() - g.em < 30 * 60_000) return g.v
+  const v = await ramoJaEntrou(pasta, ref)
+  guardaEntrou.set(k, { v, em: Date.now() })
+  return v
+}
+
 async function lerUmaWorktree(w) {
   if (w.sumiu || !existsSync(w.pasta)) { w.sumiu = true; return }
   const c = w.pasta
@@ -123,10 +143,12 @@ async function lerUmaWorktree(w) {
   w.naoEnviados = aFrente.ok ? Number(aFrente.saida) : null
   w.temCommitProprio = w.naoEnviados !== 0 || !naMain.ok   // depois de naoEnviados (antes lia o valor ainda vazio)
   w.jaNaMain = naMain.ok
+  // Só confere quem pode virar alerta (ramo parado): a conta é cara em dezenas de pastas de uma vez.
+  w.entrou = naMain.ok || (!!w.ultimoCommit && diasDesde(w.ultimoCommit.quando) > DIAS_PARADA && await entrouGuardado(c, REF(), w.ultimoCommit))
 }
 
 async function lerPRs() {
-  const campos = 'number,title,headRefName,headRefOid,mergeable,mergeStateStatus,statusCheckRollup,isDraft,url,updatedAt'
+  const campos = 'number,title,headRefName,headRefOid,mergeable,mergeStateStatus,statusCheckRollup,isDraft,url,updatedAt,baseRefName'
   if (!P().github) return { semGithub: true, abertos: [], juntados: [] }
   const [abertos, juntados] = await Promise.all([
     gh(['pr', 'list', '--state', 'open', '--limit', '50', '--json', campos], P().github),
@@ -138,7 +160,7 @@ async function lerPRs() {
       const c = p.statusCheckRollup || []
       const ruim = c.filter((x) => (x.conclusion && !['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(x.conclusion)) || ['FAILURE', 'ERROR'].includes(x.state))
       const rodando = c.filter((x) => (x.status && x.status !== 'COMPLETED') || x.state === 'PENDING')
-      return { numero: p.number, titulo: p.title, branch: p.headRefName, oid: p.headRefOid, url: p.url, rascunho: p.isDraft,
+      return { numero: p.number, titulo: p.title, branch: p.headRefName, oid: p.headRefOid, base: p.baseRefName, url: p.url, rascunho: p.isDraft,
         conflito: p.mergeable === 'CONFLICTING' ? 'sim' : p.mergeable === 'MERGEABLE' ? 'nao' : 'calculando',
         ci: c.length === 0 ? 'sem' : ruim.length ? 'vermelho' : rodando.length ? 'rodando' : 'verde',
         ciFalhou: ruim.map((x) => x.name || x.context).filter(Boolean) }
@@ -146,7 +168,7 @@ async function lerPRs() {
     const jt = JSON.parse(juntados.saida || '[]').map((p) => ({ numero: p.number, titulo: p.title, branch: p.headRefName, quando: Date.parse(p.mergedAt), url: p.url }))
     // PR aberto cujo último commit já está na principal: o conteúdo entrou, o GitHub ainda não fechou.
     // O oid vem da resposta do gh e só passa se for um hash. Pasta particular: não compara (outro repositório).
-    await Promise.all(ab.map(async (p) => { p.jaNaMain = !particular() && /^[0-9a-f]{40}$/.test(p.oid || '') && (await git(['merge-base', '--is-ancestor', p.oid, REF()])).ok }))
+    await Promise.all(ab.map(async (p) => { p.jaNaMain = !particular() && /^[0-9a-f]{40}$/.test(p.oid || '') && (await git(['merge-base', '--is-ancestor', p.oid, refDaBase(p.base, REF())])).ok }))
     return { abertos: ab, juntados: jt }
   } catch (e) { return { erro: 'não consegui ler a resposta do gh: ' + e.message } }
 }
@@ -641,17 +663,17 @@ function montar({ wt, prs, main, plano, controle, implantacao, robo, prsJuntados
       if (w.alterados.length || w.soltos.length) o.push(`${w.alterados.length} alterado(s), ${w.soltos.length} novo(s) sem commit`)
       const porRobo = robo?.status?.estado === 'rodando' && robo.status.pasta?.toLowerCase() === p.toLowerCase()
       if (o.length) emTrabalho.push({ titulo: `${p} — em trabalho (normal)`, texto: `${o.join('; ')}. ${porRobo ? `A fila de tarefas está nela (tarefa ${robo.status.tarefa}).` : 'Está listada em “Trabalhando agora”.'}` })
-      if (w.solto) alertas.push({ grave: false, titulo: `${p} está sem branch (HEAD solto)`, texto: 'Commits feitos aqui podem se perder.' })
+      if (w.solto && !w.jaNaMain) alertas.push({ grave: false, titulo: `${p} está sem branch (HEAD solto)`, texto: 'Commits feitos aqui podem se perder.' })
       continue
     }
     if (w.emMerge) alertas.push({ grave: true, titulo: `Mesclagem pela metade em ${p}`, texto: `Branch ${w.branch}. ${w.conflitos.length ? w.conflitos.length + ' arquivo(s) ainda em conflito.' : 'Os conflitos foram resolvidos, mas falta concluir a mesclagem (commit).'}` })
     if (w.emRebase) alertas.push({ grave: true, titulo: `Rebase pela metade em ${p}`, texto: `Branch ${w.branch}. Falta continuar ou abortar o rebase.` })
     if (w.emCherry) alertas.push({ grave: true, titulo: `Cherry-pick pela metade em ${p}`, texto: `Branch ${w.branch}.` })
     if (w.conflitos.length && !w.emMerge) alertas.push({ grave: true, titulo: `Conflito em ${p}`, texto: w.conflitos.slice(0, 6).join(', ') })
-    if (w.solto) alertas.push({ grave: false, titulo: `${p} está sem branch (HEAD solto)`, texto: 'Commits feitos aqui podem se perder.' })
+    if (w.solto && !w.jaNaMain) alertas.push({ grave: false, titulo: `${p} está sem branch (HEAD solto)`, texto: 'Commits feitos aqui podem se perder.' })
     if (!w.emMerge && !w.emRebase && (w.soltos.length || w.alterados.length))
       alertas.push({ grave: false, titulo: `Arquivos sem commit em ${p}`, texto: `${w.alterados.length} alterado(s), ${w.soltos.length} novo(s) sem commit: ${[...w.alterados, ...w.soltos].slice(0, 5).join(', ')}${w.alterados.length + w.soltos.length > 5 ? '…' : ''}` })
-    if (w.branch && !w.jaNaMain && w.ultimoCommit && diasDesde(w.ultimoCommit.quando) > DIAS_PARADA)
+    if (w.branch && !w.entrou && w.ultimoCommit && diasDesde(w.ultimoCommit.quando) > DIAS_PARADA)
       alertas.push({ grave: false, titulo: `${w.branch} parada há ${diasDesde(w.ultimoCommit.quando)} dias`, texto: `Pasta ${p}, ainda fora da main.` })
   }
   for (const p of prs.abertos || []) {
