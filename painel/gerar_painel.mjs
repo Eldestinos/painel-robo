@@ -103,6 +103,16 @@ export async function ramoJaEntrou(pasta, ref) {
 // A entrega se compara com o destino dela (ex.: produção), não sempre com a principal.
 export const refDaBase = (base, ref) => (base && base !== ref.replace(/^origin\//, '') ? `origin/${base}` : ref)
 
+// Ramo parado quase nunca muda: a resposta vale 30 minutos para o mesmo último commit.
+const guardaEntrou = new Map()
+async function entrouGuardado(pasta, ref, ultimo) {
+  const k = `${pasta}|${ref}|${ultimo.quando}|${ultimo.assunto}`, g = guardaEntrou.get(k)
+  if (g && Date.now() - g.em < 30 * 60_000) return g.v
+  const v = await ramoJaEntrou(pasta, ref)
+  guardaEntrou.set(k, { v, em: Date.now() })
+  return v
+}
+
 async function lerUmaWorktree(w) {
   if (w.sumiu || !existsSync(w.pasta)) { w.sumiu = true; return }
   const c = w.pasta
@@ -133,7 +143,8 @@ async function lerUmaWorktree(w) {
   w.naoEnviados = aFrente.ok ? Number(aFrente.saida) : null
   w.temCommitProprio = w.naoEnviados !== 0 || !naMain.ok   // depois de naoEnviados (antes lia o valor ainda vazio)
   w.jaNaMain = naMain.ok
-  w.entrou = naMain.ok || await ramoJaEntrou(c, REF())
+  // Só confere quem pode virar alerta (ramo parado): a conta é cara em dezenas de pastas de uma vez.
+  w.entrou = naMain.ok || (!!w.ultimoCommit && diasDesde(w.ultimoCommit.quando) > DIAS_PARADA && await entrouGuardado(c, REF(), w.ultimoCommit))
 }
 
 async function lerPRs() {
