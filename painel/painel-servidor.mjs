@@ -46,6 +46,7 @@ import { arquivoMarca } from './marca/tema.mjs'
 import { VERSAO } from './versao.mjs'
 import { manifesto, SERVICE_WORKER, arquivoIcone, avisosDesde } from './app.mjs'
 import { vigiarEmFilho } from './vigia.mjs'
+import { decisoesParadas } from './decisoes.mjs'
 import { lerAndamento, andamentoHtml, lerGrupos, gruposDosProjetos, andamentoDoProjeto } from './andamento.mjs'
 import { paginaNovoGeral, paginaNovoProjeto, paginaNovoRobo, paginaNovoAtividade, paginaNovoGraficos, paginaNovoDecisoes } from './novo.mjs'
 import { postDoPainel } from './origem_post.mjs'
@@ -460,6 +461,8 @@ setInterval(andamentoAuto, 30_000).unref()
   setTimeout(avisos, 15_000)
   setInterval(avisos, 60_000)
   // Vigia do painel: confere os defeitos a cada 1 hora (e ao abrir uma página, se o resultado tiver mais de 10 min).
+  // Datas das decisões: buscadas por trás logo ao ligar, para a tela já abrir com a idade de cada uma.
+  setTimeout(() => { try { decisoesParadas(lerProjetos().lista) } catch { /* a tela busca quando for aberta */ } }, 10_000)
   const vigia = () => { vigiarEmFilho() }
   setTimeout(vigia, 45_000)
   setInterval(vigia, 3_600_000)
