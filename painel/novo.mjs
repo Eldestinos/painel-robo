@@ -225,7 +225,7 @@ export async function paginaNovoGeral({ nonce = '' } = {}) {
     const pr = progressoPlano(r.plano)
     const antes = pr ? historicoPercentual(p.apelido, pr.pct) : null
     const mudou = antes && pr.pct != null ? ` · ${pr.pct === antes.pct ? 'igual' : (pr.pct > antes.pct ? '+' : '') + (pr.pct - antes.pct) + ' pontos'} em ${antes.dias} ${antes.dias === 1 ? 'dia' : 'dias'}` : ''
-    const prog = pr ? `<div class="prog">${pr.pct != null ? `<div class="t pct-total"><b style="font-size:1.6rem">${pr.pct}%</b> concluído${mudou}</div>${barra(pr.pct)}` : ''}<div class="t">${esc(pr.texto)}</div></div>` : '<div class="prog"><div class="t">este projeto não tem plano cadastrado</div></div>'
+    const prog = pr ? `<div class="prog">${pr.pct != null ? `<div class="t pct-total"><b style="font-size:1.6rem">${pr.pct}%</b> concluído${mudou}</div>${barra(pr.pct)}` : ''}<div class="t">${esc(pr.texto)}</div></div>` : `<div class="prog"><div class="t">${p.plano ? 'lendo o plano… aparece em alguns minutos' : 'este projeto não tem plano cadastrado'}</div></div>`
     return `<a class="cartao card" href="/novo/p/${esc(p.apelido)}"><div class="cab">${logoNovo(p, true)}<div><h3>${nomeLogo(p)}</h3><div class="repo tec">${esc(p.github || '')}</div></div></div>
 <div class="selos">${selos.join('')}</div>${prog}<div class="quando tec">${esc(p.pasta)}${r.branch ? ` · branch ${esc(r.branch)}` : ''}${r.ultimo ? ` · último na ${esc(r.ref)}: ${esc(r.ultimo.hash)} ${ha(r.ultimo.quando)}` : ''}</div></a>`
   }
