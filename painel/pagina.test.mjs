@@ -28,7 +28,7 @@ process.env.PAINEL_ROBO_DADOS = dadosRobo
 process.env.PAINEL_PROGRESSO = pasta('progresso')
 process.env.PAINEL_ATIVIDADE = pasta('atividade')
 
-const { gerarPainel, roboDoProjeto, comCache, invalidarCache, buscarOrigem, paginaGuardada } = await import('./gerar_painel.mjs')
+const { gerarPainel, roboDoProjeto, comCache, invalidarCache, envelhecerCache, buscarOrigem, paginaGuardada } = await import('./gerar_painel.mjs')
 const { lerRobo } = await import('./robo.mjs')
 
 const comRobo = { nome: 'Com robô', apelido: 'com-robo', pasta: repo, buscarNovidades: true }
@@ -81,4 +81,14 @@ test('página de gráficos: barra entra por fora, caixa de copiar ganha frase si
   assert.ok(html.indexOf('#painel-barra{}') < html.indexOf('painelrobo-tema'), 'estilo antes do script de tema')
   assert.match(html, /Selecionei o texto: aperte Ctrl\+C para copiar/)
   assert.match(html, /e\.key!=='Escape'/)
+})
+
+test('envelhecerCache: mostra o valor de antes na hora e renova por trás', async () => {
+  let n = 0
+  const ler = () => comCache('v|x', 60_000, async () => ++n)
+  assert.equal(await ler(), 1)
+  envelhecerCache('v|x', 60_000)
+  assert.equal(await ler(), 1)
+  await new Promise((ok) => setImmediate(ok))
+  assert.equal(await ler(), 2)
 })

@@ -429,9 +429,15 @@ export function invalidarCache(prefixo) {
   for (const k of new Set([...cache.keys(), ...buscando.keys()]))
     if (k.startsWith(prefixo)) { cache.delete(k); geracao.set(k, (geracao.get(k) || 0) + 1) }
 }
+/* Marca o guardado como vencido sem apagar: quem pedir recebe o de antes na hora e a leitura nova corre por trás. */
+export function envelhecerCache(chave, ms) {
+  geracao.set(chave, (geracao.get(chave) || 0) + 1)   // busca já em curso é de antes: não grava
+  const c = cache.get(chave)
+  if (c) c.em = Math.min(c.em, Date.now() - ms)
+}
 /* Página de projeto: o resultado dos comandos de git e gh (≈150 por página) fica guardado PAGINA_MS
    e, até PAGINA_VELHO, é mostrado enquanto se renova por trás. Chave com apelido e pasta: um projeto
-   nunca recebe o dado de outro. Invalidado depois de cada "git fetch" e pelo botão "Atualizar". */
+   nunca recebe o dado de outro. Vence depois de cada "git fetch"; o botão "Atualizar" apaga e espera. */
 const PAGINA_MS = 90_000
 const PAGINA_VELHO = 10 * 60_000
 const chavePagina = (p) => `pagina|${p.apelido}|${p.pasta}`
@@ -540,8 +546,8 @@ export async function buscarOrigem(projeto) {
   if (e.rodando) return e
   estadoFetch.set(projeto.pasta, Object.assign(e, { rodando: true, ultimoInicio: Date.now() }))
   const r = await gitLista(['fetch', 'origin', '--quiet'], projeto.pasta, 120_000)
-  // Depois de cada fetch (deu certo ou não), a página guardada deste projeto deixa de valer.
-  invalidarCache(chavePagina(projeto))
+  // Depois de cada fetch (deu certo ou não), a página guardada deste projeto vence (e é mostrada até a nova ficar pronta).
+  envelhecerCache(chavePagina(projeto), PAGINA_MS)
   return Object.assign(e, { rodando: false, ultimoFim: Date.now(), ok: r.ok, erro: r.ok ? null : (r.erro || '').split('\n')[0] })
 }
 
@@ -1326,7 +1332,7 @@ async function lerComandos() {
 /* Lê e guarda os comandos de um projeto sem montar a página (o servidor chama depois de cada fetch). */
 export async function aquecerPainel(projeto) {
   const ref = await principal(projeto)
-  return contexto.run({ ...projeto, ref }, () => comCache(chavePagina(projeto), PAGINA_MS, lerComandos, PAGINA_VELHO))
+  return contexto.run({ ...projeto, ref }, () => comCache(chavePagina(projeto), PAGINA_MS, lerComandos, 0))   // 0: espera a nova (um projeto por vez)
 }
 
 /* projeto: um item de lerProjetos().lista. opc: { nonce, servidor, projetos, forcar }.
