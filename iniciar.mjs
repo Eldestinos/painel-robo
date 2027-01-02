@@ -29,11 +29,18 @@ const programas = [
 ];
 programas.forEach(ligar);
 
+let ultimaRonda = Date.now();
 setInterval(async () => {
+  // Computador dormiu: falha de antes ou de durante o sono não conta (religava o painel ao acordar).
+  const dormiu = Date.now() - ultimaRonda > INTERVALO * 2;
+  ultimaRonda = Date.now();
   for (const p of programas) {
+    if (dormiu) p.falhas = 0;
     if (!p.url || p.f.exitCode !== null) continue; // não anunciou endereço (porta ocupada: já estava ligado) ou já saiu
     // Qualquer resposta serve, até 404: o que se mede é se o programa ainda atende.
+    const antes = Date.now();
     const vivo = await fetch(p.url + "/favicon.ico", { signal: AbortSignal.timeout(ESPERA) }).then(() => true, () => false);
+    if (!vivo && Date.now() - antes > ESPERA * 2) continue; // o limite estourou muito depois: o computador parou no meio
     p.falhas = vivo ? 0 : p.falhas + 1;
     if (p.falhas < FALHAS || parando) continue;
     console.log(`[${p.nome}] ${FALHAS} vezes sem responder em ${p.url}: desligando e ligando de novo (${new Date().toLocaleString("pt-BR")})`);
